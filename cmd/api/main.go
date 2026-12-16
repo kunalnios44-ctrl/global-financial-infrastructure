@@ -11,6 +11,9 @@ import (
 	"strings"
 	"syscall"
 	"time"
+
+	"github.com/kunalnios44-ctrl/nordic-clearing-engine/internal/api"
+	"github.com/kunalnios44-ctrl/nordic-clearing-engine/internal/ledger"
 )
 
 const defaultHTTPAddress = ":8080"
@@ -25,12 +28,9 @@ func run() error {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
-	mux := http.NewServeMux()
-	mux.HandleFunc("/healthz", healthHandler)
-
 	server := &http.Server{
 		Addr:              httpAddress(),
-		Handler:           mux,
+		Handler:           newHTTPHandler(),
 		ReadHeaderTimeout: 5 * time.Second,
 	}
 
@@ -65,16 +65,9 @@ func run() error {
 	return nil
 }
 
-func healthHandler(w http.ResponseWriter, r *http.Request) {
-	if r.Method != http.MethodGet {
-		w.Header().Set("Allow", http.MethodGet)
-		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
-		return
-	}
-
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(http.StatusOK)
-	_, _ = w.Write([]byte("{\"status\":\"ok\"}\n"))
+func newHTTPHandler() http.Handler {
+	handler := api.NewHandler(ledger.NewService())
+	return api.RequestIDMiddleware(api.RecoveryMiddleware(handler))
 }
 
 func httpAddress() string {
