@@ -11,13 +11,7 @@ import (
 	"github.com/kunalnios44-ctrl/nordic-clearing-engine/internal/clearing"
 )
 
-var (
-	ErrEmptyIdempotencyKey   = errors.New("idempotency key must not be empty")
-	ErrInvalidPosting        = errors.New("posting must have an account and a non-zero amount")
-	ErrUnbalancedTransaction = errors.New("transaction postings must balance to zero per currency")
-	ErrIdempotencyConflict   = errors.New("idempotency key was already used for a different transaction")
-	ErrTransactionIDExhausted = errors.New("ledger transaction ID space exhausted")
-)
+var (\n\tErrEmptyIdempotencyKey    = errors.New("idempotency key must not be empty")\n\tErrInvalidPosting         = errors.New("posting must have an account and a non-zero amount")\n\tErrUnbalancedTransaction  = errors.New("transaction postings must balance to zero per currency")\n\tErrIdempotencyConflict    = errors.New("idempotency key was already used for a different transaction")\n\tErrTransactionIDExhausted = errors.New("ledger transaction ID space exhausted")\n)
 
 // Posting is a signed ledger movement in integer minor units.
 // Negative values debit an account; positive values credit an account.
