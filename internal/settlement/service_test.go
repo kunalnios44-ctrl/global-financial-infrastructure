@@ -157,7 +157,8 @@ func TestConcurrentBatchRetriesCreateOneBatch(t *testing.T) {
 			defer wg.Done()
 			b, err := s.CreateBatch("concurrent", input)
 			if err != nil {
-				errs <- err; return
+				errs <- err
+				return
 			}
 			ids <- b.ID
 		}()
