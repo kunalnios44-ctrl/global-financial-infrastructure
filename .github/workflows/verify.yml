@@ -31,18 +31,23 @@ jobs:
       - name: Check formatting
         shell: bash
         run: |
-          files=$(gofmt -l $(git ls-files '*.go'))
-          if [[ -n "$files" ]]; then
-            echo "The following Go files need gofmt:"
-            echo "$files"
+          mapfile -t go_files < <(git ls-files '*.go')
+          if (( ${#go_files[@]} == 0 )); then
+            echo "::error::No Go source files found; refusing an empty verification run."
+            exit 1
+          fi
+          unformatted=$(gofmt -l "${go_files[@]}")
+          if [[ -n "$unformatted" ]]; then
+            echo "::error::The following Go files need gofmt:"
+            echo "$unformatted"
             exit 1
           fi
 
       - name: Run go vet
         run: go vet ./...
 
-      - name: Run tests
-        run: go test -race ./...
+      - name: Run tests with race detector
+        run: go test -race -count=1 ./...
 
       - name: Build
         run: go build ./...
