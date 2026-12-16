@@ -18,7 +18,7 @@ import (
 )
 
 var (
-	ErrInvalidEvent = errors.New("audit event requires actor, action, resource, and outcome")
+	ErrInvalidEvent      = errors.New("audit event requires actor, action, resource, and outcome")
 	ErrSequenceExhausted = errors.New("audit sequence space exhausted")
 	ErrIntegrityViolation = errors.New("audit chain integrity violation")
 )
@@ -26,25 +26,25 @@ var (
 // Event describes a security- or business-relevant action.
 type Event struct {
 	Timestamp time.Time `json:"timestamp"`
-	Actor string `json:"actor"`
-	Action string `json:"action"`
-	Resource string `json:"resource"`
-	Outcome string `json:"outcome"`
-	RequestID string `json:"request_id,omitempty"`
+	Actor     string    `json:"actor"`
+	Action    string    `json:"action"`
+	Resource  string    `json:"resource"`
+	Outcome   string    `json:"outcome"`
+	RequestID string    `json:"request_id,omitempty"`
 }
 
 // Entry is an immutable snapshot of one event in the audit hash chain.
 type Entry struct {
-	Sequence uint64 `json:"sequence"`
-	Event Event `json:"event"`
+	Sequence     uint64 `json:"sequence"`
+	Event        Event  `json:"event"`
 	PreviousHash string `json:"previous_hash"`
-	Hash string `json:"hash"`
+	Hash         string `json:"hash"`
 }
 
 // Service appends events to a process-local, hash-chained audit trail.
 // Its zero value is ready for use.
 type Service struct {
-	mu sync.RWMutex
+	mu      sync.RWMutex
 	entries []Entry
 }
 
@@ -126,8 +126,8 @@ func (s *Service) Verify() error {
 
 func calculateHash(entry Entry) (string, error) {
 	payload := struct {
-		Sequence uint64 `json:"sequence"`
-		Event Event `json:"event"`
+		Sequence     uint64 `json:"sequence"`
+		Event        Event  `json:"event"`
 		PreviousHash string `json:"previous_hash"`
 	}{entry.Sequence, entry.Event, entry.PreviousHash}
 	encoded, err := json.Marshal(payload)
