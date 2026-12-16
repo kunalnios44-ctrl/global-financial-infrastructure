@@ -18,8 +18,8 @@ import (
 )
 
 var (
-	ErrInvalidEvent      = errors.New("audit event requires actor, action, resource, and outcome")
-	ErrSequenceExhausted = errors.New("audit sequence space exhausted")
+	ErrInvalidEvent       = errors.New("audit event requires actor, action, resource, and outcome")
+	ErrSequenceExhausted  = errors.New("audit sequence space exhausted")
 	ErrIntegrityViolation = errors.New("audit chain integrity violation")
 )
 
