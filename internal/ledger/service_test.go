@@ -176,7 +176,6 @@ func TestConcurrentRetriesCreateOneTransaction(t *testing.T) {
 	}
 }
 
-
 func TestPostNormalizesIdempotencyKeyWhitespace(t *testing.T) {
 	service := NewService()
 	first, err := service.Post("  payment-trimmed  ", balancedEUR(t))
