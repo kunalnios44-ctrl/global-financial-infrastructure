@@ -26,10 +26,7 @@ func balancedEUR(t *testing.T) []Posting {
 }
 
 func TestPostRecordsBalancedTransaction(t *testing.T) {
-	service := NewService()
-	postings := balancedEUR(t)
-
-	got, err := service.Post("payment-001", postings)
+	got, err := NewService().Post("payment-001", balancedEUR(t))
 	if err != nil {
 		t.Fatalf("Post() error = %v", err)
 	}
@@ -45,32 +42,35 @@ func TestPostRecordsBalancedTransaction(t *testing.T) {
 }
 
 func TestPostRejectsUnbalancedTransaction(t *testing.T) {
-	service := NewService()
 	postings := []Posting{
 		{AccountID: "customer:1001", Amount: amount(t, "EUR", -1250)},
 		{AccountID: "clearing:eur", Amount: amount(t, "EUR", 1249)},
 	}
-
-	_, err := service.Post("payment-unbalanced", postings)
+	_, err := NewService().Post("payment-unbalanced", postings)
 	if !errors.Is(err, ErrUnbalancedTransaction) {
 		t.Fatalf("Post() error = %v, want %v", err, ErrUnbalancedTransaction)
 	}
 }
 
 func TestPostRequiresAtLeastTwoValidPostings(t *testing.T) {
-	service := NewService()
 	tests := []struct {
 		name     string
 		postings []Posting
 	}{
 		{name: "no postings"},
 		{name: "one posting", postings: []Posting{{AccountID: "customer:1", Amount: amount(t, "EUR", 100)}}},
-		{name: "blank account", postings: []Posting{{Amount: amount(t, "EUR", -100)}, {AccountID: "clearing", Amount: amount(t, "EUR", 100)}}},
-		{name: "zero amount", postings: []Posting{{AccountID: "customer", Amount: amount(t, "EUR", 0)}, {AccountID: "clearing", Amount: amount(t, "EUR", 0)}}},
+		{name: "blank account", postings: []Posting{
+			{Amount: amount(t, "EUR", -100)},
+			{AccountID: "clearing", Amount: amount(t, "EUR", 100)},
+		}},
+		{name: "zero amount", postings: []Posting{
+			{AccountID: "customer", Amount: amount(t, "EUR", 0)},
+			{AccountID: "clearing", Amount: amount(t, "EUR", 0)},
+		}},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
-			_, err := service.Post("invalid-"+test.name, test.postings)
+			_, err := NewService().Post("invalid-"+test.name, test.postings)
 			if !errors.Is(err, ErrInvalidPosting) {
 				t.Fatalf("Post() error = %v, want %v", err, ErrInvalidPosting)
 			}
@@ -79,22 +79,19 @@ func TestPostRequiresAtLeastTwoValidPostings(t *testing.T) {
 }
 
 func TestPostBalancesEachCurrencyIndependently(t *testing.T) {
-	service := NewService()
 	postings := []Posting{
 		{AccountID: "customer:1", Amount: amount(t, "DKK", -100)},
 		{AccountID: "clearing:dkk", Amount: amount(t, "DKK", 100)},
 		{AccountID: "customer:2", Amount: amount(t, "EUR", -200)},
 		{AccountID: "clearing:eur", Amount: amount(t, "EUR", 200)},
 	}
-	if _, err := service.Post("multi-currency-001", postings); err != nil {
+	if _, err := NewService().Post("multi-currency-001", postings); err != nil {
 		t.Fatalf("Post() error = %v", err)
 	}
 }
 
 func TestPostIdempotencyReturnsOriginalTransaction(t *testing.T) {
-	service := NewService()
-	postings := balancedEUR(t)
-
+	service, postings := NewService(), balancedEUR(t)
 	first, err := service.Post("payment-002", postings)
 	if err != nil {
 		t.Fatal(err)
@@ -131,13 +128,11 @@ func TestPostRejectsBlankIdempotencyKey(t *testing.T) {
 }
 
 func TestPostDoesNotExposeStoredPostingSlice(t *testing.T) {
-	service := NewService()
-	postings := balancedEUR(t)
+	service, postings := NewService(), balancedEUR(t)
 	first, err := service.Post("payment-004", postings)
 	if err != nil {
 		t.Fatal(err)
 	}
-
 	first.Postings[0].AccountID = "tampered"
 	second, err := service.Post("payment-004", postings)
 	if err != nil {
@@ -149,12 +144,9 @@ func TestPostDoesNotExposeStoredPostingSlice(t *testing.T) {
 }
 
 func TestConcurrentRetriesCreateOneTransaction(t *testing.T) {
-	service := NewService()
-	postings := balancedEUR(t)
-
+	service, postings := NewService(), balancedEUR(t)
 	const workers = 32
-	ids := make(chan string, workers)
-	errs := make(chan error, workers)
+	ids, errs := make(chan string, workers), make(chan error, workers)
 	var group sync.WaitGroup
 	group.Add(workers)
 	for i := 0; i < workers; i++ {
@@ -171,7 +163,6 @@ func TestConcurrentRetriesCreateOneTransaction(t *testing.T) {
 	group.Wait()
 	close(ids)
 	close(errs)
-
 	for err := range errs {
 		t.Errorf("concurrent Post() error: %v", err)
 	}
