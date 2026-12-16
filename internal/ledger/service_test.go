@@ -175,3 +175,74 @@ func TestConcurrentRetriesCreateOneTransaction(t *testing.T) {
 		}
 	}
 }
+
+
+func TestPostNormalizesIdempotencyKeyWhitespace(t *testing.T) {
+	service := NewService()
+	first, err := service.Post("  payment-trimmed  ", balancedEUR(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	second, err := service.Post("payment-trimmed", balancedEUR(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if first.ID != second.ID {
+		t.Fatalf("normalized idempotency keys returned IDs %q and %q", first.ID, second.ID)
+	}
+	if first.IdempotencyKey != "payment-trimmed" {
+		t.Fatalf("stored idempotency key = %q, want trimmed key", first.IdempotencyKey)
+	}
+}
+
+func TestPostRejectsDuplicateAccountCurrencyPosting(t *testing.T) {
+	postings := []Posting{
+		{AccountID: "customer:1", Amount: amount(t, "EUR", -100)},
+		{AccountID: "customer:1", Amount: amount(t, "EUR", 100)},
+	}
+	_, err := NewService().Post("duplicate-account", postings)
+	if !errors.Is(err, ErrInvalidPosting) {
+		t.Fatalf("Post() error = %v, want %v", err, ErrInvalidPosting)
+	}
+}
+
+func TestZeroValueServiceCanPost(t *testing.T) {
+	var service Service
+	transaction, err := service.Post("zero-value-service", balancedEUR(t))
+	if err != nil {
+		t.Fatalf("zero-value Service.Post() error = %v", err)
+	}
+	if transaction.ID != "txn-000000000001" {
+		t.Fatalf("transaction ID = %q, want first transaction ID", transaction.ID)
+	}
+}
+
+func TestPostDoesNotConsumeIDWhenValidationFails(t *testing.T) {
+	service := NewService()
+	invalid := []Posting{
+		{AccountID: "customer:1", Amount: amount(t, "EUR", -100)},
+		{AccountID: "clearing:eur", Amount: amount(t, "EUR", 99)},
+	}
+	if _, err := service.Post("invalid-first", invalid); !errors.Is(err, ErrUnbalancedTransaction) {
+		t.Fatalf("invalid Post() error = %v, want %v", err, ErrUnbalancedTransaction)
+	}
+	transaction, err := service.Post("valid-second", balancedEUR(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if transaction.ID != "txn-000000000001" {
+		t.Fatalf("first successful transaction ID = %q, want txn-000000000001", transaction.ID)
+	}
+}
+
+func TestPostRejectsTransactionIDExhaustion(t *testing.T) {
+	service := NewService()
+	service.nextID = ^uint64(0)
+	_, err := service.Post("id-space-exhausted", balancedEUR(t))
+	if !errors.Is(err, ErrTransactionIDExhausted) {
+		t.Fatalf("Post() error = %v, want %v", err, ErrTransactionIDExhausted)
+	}
+	if service.nextID != ^uint64(0) {
+		t.Fatalf("transaction counter changed after exhaustion: %d", service.nextID)
+	}
+}

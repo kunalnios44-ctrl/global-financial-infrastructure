@@ -4,6 +4,7 @@ package ledger
 import (
 	"errors"
 	"fmt"
+	"math"
 	"strings"
 	"sync"
 
@@ -15,6 +16,7 @@ var (
 	ErrInvalidPosting        = errors.New("posting must have an account and a non-zero amount")
 	ErrUnbalancedTransaction = errors.New("transaction postings must balance to zero per currency")
 	ErrIdempotencyConflict   = errors.New("idempotency key was already used for a different transaction")
+	ErrTransactionIDExhausted = errors.New("ledger transaction ID space exhausted")
 )
 
 // Posting is a signed ledger movement in integer minor units.
@@ -35,6 +37,7 @@ type Transaction struct {
 //
 // This implementation is intentionally in-memory: it is useful for domain
 // behaviour and tests, but it does not provide durable storage across restarts.
+// Use a persistent repository for production durability.
 type Service struct {
 	mu             sync.Mutex
 	nextID         uint64
@@ -51,10 +54,12 @@ func NewService() *Service {
 }
 
 // Post atomically records a balanced transaction. Repeating the same
-// idempotency key and postings returns the original transaction. Reusing a
-// key for different postings is rejected.
+// idempotency key and postings returns the original transaction. Keys are
+// trimmed before lookup so surrounding whitespace cannot create aliases.
+// Reusing a key for different postings is rejected.
 func (s *Service) Post(idempotencyKey string, postings []Posting) (Transaction, error) {
-	if strings.TrimSpace(idempotencyKey) == "" {
+	idempotencyKey = strings.TrimSpace(idempotencyKey)
+	if idempotencyKey == "" {
 		return Transaction{}, ErrEmptyIdempotencyKey
 	}
 	if err := validatePostings(postings); err != nil {
@@ -65,11 +70,18 @@ func (s *Service) Post(idempotencyKey string, postings []Posting) (Transaction, 
 	defer s.mu.Unlock()
 
 	if existingID, ok := s.idempotencyKey[idempotencyKey]; ok {
-		existing := s.transactions[existingID]
+		existing, exists := s.transactions[existingID]
+		if !exists {
+			return Transaction{}, fmt.Errorf("ledger idempotency index is inconsistent for key %q", idempotencyKey)
+		}
 		if !samePostings(existing.Postings, postings) {
 			return Transaction{}, ErrIdempotencyConflict
 		}
 		return cloneTransaction(existing), nil
+	}
+
+	if s.nextID == math.MaxUint64 {
+		return Transaction{}, ErrTransactionIDExhausted
 	}
 
 	s.nextID++
@@ -78,6 +90,14 @@ func (s *Service) Post(idempotencyKey string, postings []Posting) (Transaction, 
 		ID:             id,
 		IdempotencyKey: idempotencyKey,
 		Postings:       append([]Posting(nil), postings...),
+	}
+
+	// Support the zero value as well as instances created by NewService.
+	if s.transactions == nil {
+		s.transactions = make(map[string]Transaction)
+	}
+	if s.idempotencyKey == nil {
+		s.idempotencyKey = make(map[string]string)
 	}
 	s.transactions[id] = transaction
 	s.idempotencyKey[idempotencyKey] = id
@@ -90,8 +110,13 @@ func validatePostings(postings []Posting) error {
 		return fmt.Errorf("%w: at least two postings are required", ErrInvalidPosting)
 	}
 
+	type accountCurrency struct {
+		accountID string
+		currency  string
+	}
+
 	totals := make(map[string]clearing.Amount)
-	seenAccounts := make(map[string]struct{}, len(postings))
+	seenAccounts := make(map[accountCurrency]struct{}, len(postings))
 
 	for _, posting := range postings {
 		if strings.TrimSpace(posting.AccountID) == "" || posting.Amount.MinorUnits() == 0 {
@@ -101,14 +126,14 @@ func validatePostings(postings []Posting) error {
 		currency := posting.Amount.Currency()
 		amount, err := clearing.NewAmount(currency, posting.Amount.MinorUnits())
 		if err != nil {
-			return fmt.Errorf("%w: %v", ErrInvalidPosting, err)
+			return fmt.Errorf("%w: invalid monetary amount: %v", ErrInvalidPosting, err)
 		}
 
-		accountCurrency := posting.AccountID + "\x00" + currency
-		if _, exists := seenAccounts[accountCurrency]; exists {
+		key := accountCurrency{accountID: posting.AccountID, currency: currency}
+		if _, exists := seenAccounts[key]; exists {
 			return fmt.Errorf("%w: duplicate account and currency posting", ErrInvalidPosting)
 		}
-		seenAccounts[accountCurrency] = struct{}{}
+		seenAccounts[key] = struct{}{}
 
 		total, exists := totals[currency]
 		if !exists {
