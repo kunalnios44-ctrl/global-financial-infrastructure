@@ -11,8 +11,8 @@ import (
 )
 
 var (
-	ErrEmptyIdempotencyKey    = errors.New("idempotency key must not be empty")
-	ErrInvalidPosting         = errors.New("posting must have an account and a non-zero amount")
+	ErrEmptyIdempotencyKey   = errors.New("idempotency key must not be empty")
+	ErrInvalidPosting        = errors.New("posting must have an account and a non-zero amount")
 	ErrUnbalancedTransaction = errors.New("transaction postings must balance to zero per currency")
 	ErrIdempotencyConflict   = errors.New("idempotency key was already used for a different transaction")
 )
