@@ -58,8 +58,8 @@ type postingRequest struct {
 }
 
 type transactionResponse struct {
-	ID             string           `json:"id"`
-	IdempotencyKey string           `json:"idempotency_key"`
+	ID             string            `json:"id"`
+	IdempotencyKey string            `json:"idempotency_key"`
 	Postings       []postingResponse `json:"postings"`
 }
 
