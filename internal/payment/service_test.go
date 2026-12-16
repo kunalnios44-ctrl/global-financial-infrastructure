@@ -70,14 +70,13 @@ func TestCreateRejectsInvalidAccounts(t *testing.T) {
 
 func TestCreateRejectsInvalidAmounts(t *testing.T) {
 	service := NewService(ledger.NewService())
-	invalidCurrency, err := clearing.NewAmount("eur", 100)
-	if err != nil {
-		t.Fatal(err)
+	if _, err := clearing.NewAmount("eur", 100); !errors.Is(err, clearing.ErrInvalidCurrency) {
+		t.Fatalf("NewAmount() error = %v, want %v", err, clearing.ErrInvalidCurrency)
 	}
+
 	amounts := []clearing.Amount{
 		mustAmount(t, "EUR", 0),
 		mustAmount(t, "EUR", -1),
-		invalidCurrency,
 		{},
 	}
 	for i, amount := range amounts {
