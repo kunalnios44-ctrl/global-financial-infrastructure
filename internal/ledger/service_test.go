@@ -1,0 +1,186 @@
+package ledger
+
+import (
+	"errors"
+	"sync"
+	"testing"
+
+	"github.com/kunalnios44-ctrl/nordic-clearing-engine/internal/clearing"
+)
+
+func amount(t *testing.T, currency string, units int64) clearing.Amount {
+	t.Helper()
+	value, err := clearing.NewAmount(currency, units)
+	if err != nil {
+		t.Fatalf("NewAmount(%q, %d): %v", currency, units, err)
+	}
+	return value
+}
+
+func balancedEUR(t *testing.T) []Posting {
+	t.Helper()
+	return []Posting{
+		{AccountID: "customer:1001", Amount: amount(t, "EUR", -1250)},
+		{AccountID: "clearing:eur", Amount: amount(t, "EUR", 1250)},
+	}
+}
+
+func TestPostRecordsBalancedTransaction(t *testing.T) {
+	service := NewService()
+	postings := balancedEUR(t)
+
+	got, err := service.Post("payment-001", postings)
+	if err != nil {
+		t.Fatalf("Post() error = %v", err)
+	}
+	if got.ID != "txn-000000000001" {
+		t.Fatalf("transaction ID = %q", got.ID)
+	}
+	if got.IdempotencyKey != "payment-001" {
+		t.Fatalf("idempotency key = %q", got.IdempotencyKey)
+	}
+	if len(got.Postings) != 2 {
+		t.Fatalf("postings count = %d, want 2", len(got.Postings))
+	}
+}
+
+func TestPostRejectsUnbalancedTransaction(t *testing.T) {
+	service := NewService()
+	postings := []Posting{
+		{AccountID: "customer:1001", Amount: amount(t, "EUR", -1250)},
+		{AccountID: "clearing:eur", Amount: amount(t, "EUR", 1249)},
+	}
+
+	_, err := service.Post("payment-unbalanced", postings)
+	if !errors.Is(err, ErrUnbalancedTransaction) {
+		t.Fatalf("Post() error = %v, want %v", err, ErrUnbalancedTransaction)
+	}
+}
+
+func TestPostRequiresAtLeastTwoValidPostings(t *testing.T) {
+	service := NewService()
+	tests := []struct {
+		name     string
+		postings []Posting
+	}{
+		{name: "no postings"},
+		{name: "one posting", postings: []Posting{{AccountID: "customer:1", Amount: amount(t, "EUR", 100)}}},
+		{name: "blank account", postings: []Posting{{Amount: amount(t, "EUR", -100)}, {AccountID: "clearing", Amount: amount(t, "EUR", 100)}}},
+		{name: "zero amount", postings: []Posting{{AccountID: "customer", Amount: amount(t, "EUR", 0)}, {AccountID: "clearing", Amount: amount(t, "EUR", 0)}}},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			_, err := service.Post("invalid-"+test.name, test.postings)
+			if !errors.Is(err, ErrInvalidPosting) {
+				t.Fatalf("Post() error = %v, want %v", err, ErrInvalidPosting)
+			}
+		})
+	}
+}
+
+func TestPostBalancesEachCurrencyIndependently(t *testing.T) {
+	service := NewService()
+	postings := []Posting{
+		{AccountID: "customer:1", Amount: amount(t, "DKK", -100)},
+		{AccountID: "clearing:dkk", Amount: amount(t, "DKK", 100)},
+		{AccountID: "customer:2", Amount: amount(t, "EUR", -200)},
+		{AccountID: "clearing:eur", Amount: amount(t, "EUR", 200)},
+	}
+	if _, err := service.Post("multi-currency-001", postings); err != nil {
+		t.Fatalf("Post() error = %v", err)
+	}
+}
+
+func TestPostIdempotencyReturnsOriginalTransaction(t *testing.T) {
+	service := NewService()
+	postings := balancedEUR(t)
+
+	first, err := service.Post("payment-002", postings)
+	if err != nil {
+		t.Fatal(err)
+	}
+	second, err := service.Post("payment-002", postings)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if first.ID != second.ID {
+		t.Fatalf("repeated request IDs = %q and %q", first.ID, second.ID)
+	}
+}
+
+func TestPostRejectsIdempotencyKeyWithDifferentPayload(t *testing.T) {
+	service := NewService()
+	if _, err := service.Post("payment-003", balancedEUR(t)); err != nil {
+		t.Fatal(err)
+	}
+	different := []Posting{
+		{AccountID: "customer:1001", Amount: amount(t, "EUR", -1500)},
+		{AccountID: "clearing:eur", Amount: amount(t, "EUR", 1500)},
+	}
+	_, err := service.Post("payment-003", different)
+	if !errors.Is(err, ErrIdempotencyConflict) {
+		t.Fatalf("Post() error = %v, want %v", err, ErrIdempotencyConflict)
+	}
+}
+
+func TestPostRejectsBlankIdempotencyKey(t *testing.T) {
+	_, err := NewService().Post("  ", balancedEUR(t))
+	if !errors.Is(err, ErrEmptyIdempotencyKey) {
+		t.Fatalf("Post() error = %v, want %v", err, ErrEmptyIdempotencyKey)
+	}
+}
+
+func TestPostDoesNotExposeStoredPostingSlice(t *testing.T) {
+	service := NewService()
+	postings := balancedEUR(t)
+	first, err := service.Post("payment-004", postings)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	first.Postings[0].AccountID = "tampered"
+	second, err := service.Post("payment-004", postings)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if second.Postings[0].AccountID != "customer:1001" {
+		t.Fatalf("stored account was mutated: %q", second.Postings[0].AccountID)
+	}
+}
+
+func TestConcurrentRetriesCreateOneTransaction(t *testing.T) {
+	service := NewService()
+	postings := balancedEUR(t)
+
+	const workers = 32
+	ids := make(chan string, workers)
+	errs := make(chan error, workers)
+	var group sync.WaitGroup
+	group.Add(workers)
+	for i := 0; i < workers; i++ {
+		go func() {
+			defer group.Done()
+			transaction, err := service.Post("payment-concurrent", postings)
+			if err != nil {
+				errs <- err
+				return
+			}
+			ids <- transaction.ID
+		}()
+	}
+	group.Wait()
+	close(ids)
+	close(errs)
+
+	for err := range errs {
+		t.Errorf("concurrent Post() error: %v", err)
+	}
+	var firstID string
+	for id := range ids {
+		if firstID == "" {
+			firstID = id
+		} else if id != firstID {
+			t.Errorf("concurrent retries returned different IDs: %q and %q", firstID, id)
+		}
+	}
+}
