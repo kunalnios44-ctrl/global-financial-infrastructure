@@ -11,8 +11,8 @@ import (
 )
 
 var (
-	ErrEmptyInput        = errors.New("reconciliation requires at least one record")
-	ErrInvalidRecord     = errors.New("reconciliation record must have a reference, valid currency, and non-zero amount")
+	ErrEmptyInput         = errors.New("reconciliation requires at least one record")
+	ErrInvalidRecord      = errors.New("reconciliation record must have a reference, valid currency, and non-zero amount")
 	ErrDuplicateReference = errors.New("reconciliation side contains a duplicate reference")
 )
 
@@ -48,7 +48,7 @@ type Difference struct {
 
 // Report is a deterministic reconciliation result.
 type Report struct {
-	Matched           int
+	Matched            int
 	Missing            int
 	Unexpected         int
 	AmountMismatches   int

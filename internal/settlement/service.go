@@ -20,7 +20,7 @@ var (
 	ErrBatchNotFound              = errors.New("settlement batch not found")
 	ErrInvalidReference           = errors.New("external settlement reference must not be empty")
 	ErrSettlementConflict         = errors.New("batch was already settled with a different external reference")
-	ErrBatchIDExhausted            = errors.New("settlement batch ID space exhausted")
+	ErrBatchIDExhausted           = errors.New("settlement batch ID space exhausted")
 )
 
 type Status string
