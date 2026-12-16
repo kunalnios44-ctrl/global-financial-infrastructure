@@ -12,11 +12,11 @@ import (
 )
 
 var (
-\tErrEmptyIdempotencyKey    = errors.New("idempotency key must not be empty")
-\tErrInvalidPosting         = errors.New("posting must have an account and a non-zero amount")
-\tErrUnbalancedTransaction  = errors.New("transaction postings must balance to zero per currency")
-\tErrIdempotencyConflict    = errors.New("idempotency key was already used for a different transaction")
-\tErrTransactionIDExhausted = errors.New("ledger transaction ID space exhausted")
+	ErrEmptyIdempotencyKey    = errors.New("idempotency key must not be empty")
+	ErrInvalidPosting         = errors.New("posting must have an account and a non-zero amount")
+	ErrUnbalancedTransaction  = errors.New("transaction postings must balance to zero per currency")
+	ErrIdempotencyConflict    = errors.New("idempotency key was already used for a different transaction")
+	ErrTransactionIDExhausted = errors.New("ledger transaction ID space exhausted")
 )
 
 // Posting is a signed ledger movement in integer minor units.
