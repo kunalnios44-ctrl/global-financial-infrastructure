@@ -36,19 +36,30 @@ The current repository contains these Go packages and components:
 | `internal/api` | HTTP handlers and middleware |
 | `internal/audit` | Audit-related domain component |
 | `internal/clearing` | Clearing amount logic |
-| `internal/ledger` | Ledger service |
+| `internal/ledger` | In-memory ledger service |
 | `internal/payment` | Payment service |
-| `internal/persistence` | PostgreSQL persistence component |
+| `internal/persistence` | PostgreSQL persistence adapter |
 | `internal/reconciliation` | Reconciliation service |
 | `internal/settlement` | Settlement service |
 
 The implementation is evolving. See the source code and tests for the exact behaviour currently available.
 
+## Persistence status
+
+A PostgreSQL adapter exists in `internal/persistence`. It uses Go's `database/sql` interface and accepts an already-open database handle.
+
+**The adapter is not yet wired into the HTTP API.** The API currently creates an in-memory ledger service, so ledger data is not durable across application restarts. The repository does not yet include PostgreSQL driver registration, database connection configuration, or schema migrations. These are integration tasks still to be completed.
+
+The adapter expects the following database tables and constraints to be provided by the caller:
+
+- `ledger_transactions` with `id` and `idempotency_key` columns; `idempotency_key` should be unique.
+- `ledger_postings` with `transaction_id`, `account_id`, `currency`, and `amount_minor_units` columns; `transaction_id` should reference `ledger_transactions.id`.
+
 ## Technology
 
 - **Language:** Go 1.26.0 (see `go.mod`)
 - **HTTP layer:** Go application and internal API packages
-- **Persistence:** PostgreSQL-oriented persistence package
+- **Persistence:** PostgreSQL adapter using `database/sql`; API integration is pending
 - **Automation:** GitHub Actions
 - **Quality checks:** gofmt, go vet, race-enabled tests, and go build
 
@@ -59,13 +70,13 @@ The GitHub Actions workflow at [`.github/workflows/verify.yml`](.github/workflow
 Run the same core checks locally:
 
 ```bash
-gofmt -w $(git ls-files '*.go')
+gofmt -l $(git ls-files '*.go')
 go vet ./...
 go test -race -count=1 ./...
 go build ./...
 ```
 
-Check the [Actions tab](https://github.com/kunalnios44-ctrl/nordic-clearing-engine/actions) for the latest run result. A workflow badge reflects GitHub Actions status; it is not a claim that every future run will pass.
+The `gofmt -l` command lists files that need formatting; an empty result means no formatting changes are needed. Check the [Actions tab](https://github.com/kunalnios44-ctrl/nordic-clearing-engine/actions) for the latest run result. A workflow badge reflects GitHub Actions status; it is not a claim that every future run will pass.
 
 ## Repository layout
 
