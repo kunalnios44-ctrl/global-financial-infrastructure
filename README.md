@@ -6,7 +6,7 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 [![CI](https://github.com/kunalnios44-ctrl/nordic-clearing-engine/actions/workflows/verify.yml/badge.svg)](https://github.com/kunalnios44-ctrl/nordic-clearing-engine/actions/workflows/verify.yml)
 
-**A Go-based engineering project exploring financial clearing workflows for Denmark, Sweden, and Finland.**
+**A Go-based engineering project exploring financial clearing workflows across the Nordics, United States, Europe, and the United Kingdom.**
 
 </div>
 
@@ -23,8 +23,16 @@ Nordic Clearing Engine is a software engineering project focused on the core bui
 | Denmark 🇩🇰 | DKK |
 | Sweden 🇸🇪 | SEK |
 | Finland 🇫🇮 | EUR |
+| Norway 🇳🇴 | NOK |
+| Iceland 🇮🇸 | ISK |
+| United States 🇺🇸 | USD |
+| European Union (27 member states) 🇪🇺 | EUR or the configured national currency |
+| United Kingdom 🇬🇧 | GBP |
+| Switzerland 🇨🇭 | CHF |
 
-> Country and currency references describe the project's intended scope; they do not imply connectivity to national payment rails, banks, or clearing networks.
+The `internal/region` package contains an explicit country-to-currency catalogue and helpers for country lookup and currency matching. It currently covers the United States, all 27 EU member states, the United Kingdom, Switzerland, and the Nordic countries. The package is a domain catalogue only: it does not provide foreign-exchange conversion, bank connectivity, or payment-rail integration.
+
+> Country and currency references describe configured domain support; they do not imply connectivity to national payment rails, banks, or clearing networks.
 
 ## Current code areas
 
@@ -36,6 +44,7 @@ The current repository contains these Go packages and components:
 | `internal/api` | HTTP handlers and middleware |
 | `internal/audit` | Audit-related domain component |
 | `internal/clearing` | Clearing amount logic |
+| `internal/region` | Country and settlement-currency catalogue |
 | `internal/ledger` | In-memory ledger service |
 | `internal/payment` | Payment service |
 | `internal/persistence` | PostgreSQL persistence adapter |
