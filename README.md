@@ -64,6 +64,68 @@ The adapter expects the following database tables and constraints to be provided
 - `ledger_transactions` with `id` and `idempotency_key` columns; `idempotency_key` should be unique.
 - `ledger_postings` with `transaction_id`, `account_id`, `currency`, and `amount_minor_units` columns; `transaction_id` should reference `ledger_transactions.id`.
 
+## Proof of Work and Local API Demo
+
+The following links point to implementation and verification evidence in this repository:
+
+- [HTTP API handlers](internal/api/handler.go) — request validation, idempotency-key requirement, and transaction posting.
+- [API application entry point](cmd/api/main.go) — server startup, configurable HTTP address, and graceful shutdown.
+- [Ledger service](internal/ledger) — current in-memory ledger implementation.
+- [Automated verification workflow](.github/workflows/verify.yml) — formatting, static analysis, tests, and build checks.
+- [Architecture Decision Records](docs/adr) — documented decisions and current implementation boundaries.
+
+### Run the API locally
+
+Requirements: Go version declared in [go.mod](go.mod).
+
+Start the server:
+
+```bash
+go run ./cmd/api
+```
+
+The server listens on `:8080` by default. Override this with `HTTP_ADDR` if needed.
+
+Check health:
+
+```bash
+curl -i http://localhost:8080/healthz
+```
+
+Create a balanced demo transaction:
+
+```bash
+curl -i -X POST http://localhost:8080/v1/transactions \
+  -H "Content-Type: application/json" \
+  -H "Idempotency-Key: demo-001" \
+  -d '{
+    "postings": [
+      {"account_id":"cash","currency":"USD","minor_units":10000},
+      {"account_id":"clearing","currency":"USD","minor_units":-10000}
+    ]
+  }'
+```
+
+The request posts equal and opposite USD minor-unit amounts. The API requires an `Idempotency-Key` header and returns the transaction response when the request is accepted.
+
+### Verification evidence
+
+- [Latest GitHub Actions runs](https://github.com/kunalnios44-ctrl/nordic-clearing-engine/actions)
+- [Verification workflow](.github/workflows/verify.yml)
+
+Run the repository checks locally:
+
+```bash
+gofmt -l $(git ls-files '*.go')
+go vet ./...
+go test -race -count=1 ./...
+go build ./...
+```
+
+**Scope note:** This is a local API demo, not a hosted public demo. The current HTTP API uses an in-memory ledger. The PostgreSQL adapter is not yet connected to the API request path, and startup recovery is not implemented. A successful local request therefore does not demonstrate durable PostgreSQL persistence or restart recovery.
+
+---
+
 ## Technology
 
 - **Language:** Go 1.26.0 (see `go.mod`)
