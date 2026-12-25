@@ -13,8 +13,8 @@ import (
 )
 
 var (
-	ErrNilDB = errors.New("postgres database handle must not be nil")
-	ErrInvalidTransaction = errors.New("transaction ID and idempotency key must not be empty")
+	ErrNilDB               = errors.New("postgres database handle must not be nil")
+	ErrInvalidTransaction  = errors.New("transaction ID and idempotency key must not be empty")
 	ErrTransactionNotFound = errors.New("ledger transaction not found")
 )
 
@@ -144,7 +144,9 @@ func (s *PostgresStore) LoadTransactions(ctx context.Context) ([]ledger.Transact
 		} else if transactions[position].IdempotencyKey != key {
 			return nil, fmt.Errorf("persisted transaction %q has inconsistent idempotency key", id)
 		}
-		if !postingIndex.Valid { continue }
+		if !postingIndex.Valid {
+			continue
+		}
 		if !account.Valid || !currency.Valid || !minorUnits.Valid {
 			return nil, fmt.Errorf("persisted transaction %q contains an incomplete posting", id)
 		}
