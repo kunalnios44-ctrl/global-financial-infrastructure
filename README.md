@@ -1,10 +1,10 @@
 <div align="center">
 
-<img src="https://capsule-render.vercel.app/api?type=waving&color=0:0B1F33,50:145A72,100:2A9D8F&height=190&section=header&text=Nordic%20Clearing%20Engine&fontSize=38&fontColor=FFFFFF&fontAlignY=38&desc=Financial%20clearing%20and%20settlement%20engineering&descAlignY=60&descSize=15" width="100%" alt="Nordic Clearing Engine banner" />
+<img src="https://capsule-render.vercel.app/api?type=waving&color=0:0B1F33,50:145A72,100:2A9D8F&height=190&section=header&text=Nordic%20Clearing%20Engine&fontSize=38&fontColor=FFFFFF&fontAlignY=38&desc=Financial%20clearing%20and%20settlement%20engineering&descAlignY=60&descSize=15" width="100%" alt="Global Financial Infrastructure banner" />
 
 [![Go](https://img.shields.io/badge/Go-1.26.0-00ADD8?logo=go&logoColor=white)](go.mod)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
-[![CI](https://github.com/kunalnios44-ctrl/nordic-clearing-engine/actions/workflows/verify.yml/badge.svg)](https://github.com/kunalnios44-ctrl/nordic-clearing-engine/actions/workflows/verify.yml)
+[![CI](https://github.com/kunalnios44-ctrl/global-financial-infrastructure/actions/workflows/verify.yml/badge.svg)](https://github.com/kunalnios44-ctrl/global-financial-infrastructure/actions/workflows/verify.yml)
 
 **A Go-based engineering project exploring financial clearing workflows across the Nordics, United States, Europe, and the United Kingdom.**
 
@@ -14,7 +14,7 @@
 
 ## Overview
 
-Nordic Clearing Engine is a software engineering project focused on the core building blocks of a financial clearing and settlement system. The repository is being developed incrementally, with an emphasis on clear domain boundaries, testable services, and automated Go verification.
+Global Financial Infrastructure is a software engineering project focused on the core building blocks of a financial clearing and settlement system. The repository is being developed incrementally, with an emphasis on clear domain boundaries, testable services, and automated Go verification.
 
 ### Initial country and currency scope
 
@@ -110,7 +110,7 @@ The request posts equal and opposite USD minor-unit amounts. The API requires an
 
 ### Verification evidence
 
-- [Latest GitHub Actions runs](https://github.com/kunalnios44-ctrl/nordic-clearing-engine/actions)
+- [Latest GitHub Actions runs](https://github.com/kunalnios44-ctrl/global-financial-infrastructure/actions)
 - [Verification workflow](.github/workflows/verify.yml)
 
 Run the repository checks locally:
@@ -147,7 +147,7 @@ go test -race -count=1 ./...
 go build ./...
 ```
 
-The `gofmt -l` command lists files that need formatting; an empty result means no formatting changes are needed. Check the [Actions tab](https://github.com/kunalnios44-ctrl/nordic-clearing-engine/actions) for the latest run result. A workflow badge reflects GitHub Actions status; it is not a claim that every future run will pass.
+The `gofmt -l` command lists files that need formatting; an empty result means no formatting changes are needed. Check the [Actions tab](https://github.com/kunalnios44-ctrl/global-financial-infrastructure/actions) for the latest run result. A workflow badge reflects GitHub Actions status; it is not a claim that every future run will pass.
 
 ## Repository layout
 
